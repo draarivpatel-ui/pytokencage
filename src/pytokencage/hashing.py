@@ -161,7 +161,10 @@ def _decode_base64url(text: object, expected_length: int) -> Optional[bytes]:
 def pepper_to_bytes(pepper: object) -> Optional[bytes]:
     """Return immutable pepper bytes, copying mutable input exactly once."""
     if isinstance(pepper, str):
-        return pepper.encode("utf-8")
+        try:
+            return pepper.encode("utf-8")
+        except UnicodeEncodeError:
+            return None
     if isinstance(pepper, bytes):
         return pepper
     if isinstance(pepper, (bytearray, memoryview)):
@@ -247,6 +250,8 @@ def _assess_pepper_bytes(data: bytes) -> PepperValidation:
 def validate_pepper(pepper: object) -> PepperValidation:
     data = pepper_to_bytes(pepper)
     if data is None:
+        if isinstance(pepper, str):
+            return PepperValidation(False, "invalid-encoding", "pepper must be valid UTF-8")
         return PepperValidation(False, "invalid-type", "pepper must be a string or byte-like object")
     return _assess_pepper_bytes(data)
 
@@ -427,7 +432,11 @@ def _verifier_call_options(config: object = None, keyword_options: Optional[Dict
         options[key] = value
     unknown = set(options) - allowed
     if unknown:
-        invalid_options("verifier config contains an unknown key", sorted(unknown)[0])
+        unknown_key = next(iter(unknown))
+        invalid_options(
+            "verifier config contains an unknown key",
+            unknown_key if isinstance(unknown_key, str) else None,
+        )
     return options
 
 

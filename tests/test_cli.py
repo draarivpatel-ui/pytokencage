@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 
+import helpers
+
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SRC = os.path.join(REPO_ROOT, "src")
 
@@ -186,6 +188,36 @@ class CliLintConfigTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertNotIn(b"\x1b", result.stderr)
         self.assertNotIn(b"\x1b", result.stdout)
+
+    def test_ansi_and_bidi_neutralized_in_lint_field_names(self):
+        evil_key = "bad\x1b[31m\u202ekey"
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_config(directory, "config.json", json.dumps({"prefix": "acme", evil_key: True}))
+            result = run_cli("lint-config", "--config", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn(b"\x1b", result.stdout)
+        self.assertNotIn("\u202e".encode("utf-8"), result.stdout)
+
+    def test_lone_surrogate_pepper_is_lint_error_not_traceback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_config(directory, "config.json", json.dumps({"prefix": "acme", "pepper": "\ud800"}))
+            result = run_cli("lint-config", "--config", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"invalid-encoding", result.stdout)
+        self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_single_pepper_version_conflict_is_invalid(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = {
+                "prefix": "acme",
+                "pepper": helpers.strong_pepper_text(),
+                "version": "v1",
+                "current_version": "v2",
+            }
+            path = self.write_config(directory, "config.json", json.dumps(config))
+            result = run_cli("lint-config", "--config", path, "--json")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"conflict", result.stdout)
 
     def test_vendor_prefix_requires_opt_in(self):
         with tempfile.TemporaryDirectory() as directory:

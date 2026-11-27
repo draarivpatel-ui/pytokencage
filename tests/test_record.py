@@ -80,6 +80,31 @@ class RecordLifecycleTest(unittest.TestCase):
         with self.assertRaises(pytokencage.TokenCageError):
             pytokencage.create_token_record(details.token, pepper=pepper, created_at=datetime(2026, 1, 1))
 
+    def test_iso_from_datetime_rejects_naive_datetime(self):
+        with self.assertRaises(pytokencage.TokenCageError):
+            iso_from_datetime(datetime(2026, 1, 1))
+
+    def test_iso_from_datetime_rejects_non_datetime(self):
+        with self.assertRaises(pytokencage.TokenCageError):
+            iso_from_datetime("2026-01-01T00:00:00Z")
+
+    def test_boolean_time_inputs_rejected(self):
+        pepper = helpers.strong_pepper()
+        details = pytokencage.generate_token_details("acme")
+        with self.assertRaises(pytokencage.TokenCageError):
+            pytokencage.create_token_record(details.token, pepper=pepper, created_at=True)
+        record = pytokencage.create_token_record(details.token, pepper=pepper)
+        with self.assertRaises(pytokencage.TokenCageError):
+            pytokencage.verify_token_record(details.token, record, pepper=pepper, now=False)
+
+    def test_nonfinite_time_inputs_rejected(self):
+        pepper = helpers.strong_pepper()
+        details = pytokencage.generate_token_details("acme")
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(pytokencage.TokenCageError):
+                    pytokencage.create_token_record(details.token, pepper=pepper, created_at=value)
+
     def test_created_in_future_rejected(self):
         pepper = helpers.strong_pepper()
         details = pytokencage.generate_token_details("acme")
@@ -361,6 +386,13 @@ class StoredRecordValidationTest(unittest.TestCase):
         _pepper, details, record = make_token_and_record()
         data = record.to_dict()
         data["version"] = True
+        result = pytokencage.verify_token_record(details.token, data, pepper=helpers.strong_pepper())
+        self.assertEqual(result.code, "invalid-record")
+
+    def test_float_schema_version_rejected(self):
+        _pepper, details, record = make_token_and_record()
+        data = record.to_dict()
+        data["version"] = 1.0
         result = pytokencage.verify_token_record(details.token, data, pepper=helpers.strong_pepper())
         self.assertEqual(result.code, "invalid-record")
 

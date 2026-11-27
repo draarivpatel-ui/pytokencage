@@ -12,7 +12,7 @@ These ten starter specifications are deliberately small and reviewable. Each pat
 
 5. **Rotation documentation example.** Add a small SQLite-free runbook example showing compare-and-swap state transitions without depending on a database package.
 
-6. **Redaction fuzz corpus.** Add generated malformed-token cases covering every ASCII control character and confirm redaction never returns input substrings longer than four characters.
+6. **Redaction fuzz corpus.** Add generated malformed-token cases covering every ASCII control character and confirm redaction never copies secret-body characters into its output.
 
 7. **Packaging metadata test.** Extend distribution tests to assert the wheel includes the license file metadata and contains no `tests` package or bytecode.
 

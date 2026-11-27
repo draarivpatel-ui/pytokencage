@@ -78,6 +78,14 @@ for pepper_index, pepper_value in enumerate(PEPPER_REJECT_CASES):
 
 
 class PepperInvalidTypeTest(unittest.TestCase):
+    def test_lone_surrogate_pepper_is_rejected_without_crash(self):
+        result = pytokencage.validate_pepper("\ud800" + "A" * 40)
+        self.assertFalse(result.valid)
+        self.assertEqual(result.code, "invalid-encoding")
+        with self.assertRaises(pytokencage.TokenCageError) as caught:
+            pytokencage.hash_token("x" * 32, pepper="\ud800" + "A" * 40)
+        self.assertEqual(caught.exception.code, pytokencage.ERR_WEAK_PEPPER)
+
     def test_object_pepper_is_invalid_type(self):
         result = pytokencage.validate_pepper(object())
         self.assertFalse(result.valid)
@@ -136,6 +144,23 @@ class HmacHashingTest(unittest.TestCase):
         pepper = helpers.strong_pepper()
         encoded = pytokencage.hash_token("x" * 32, pepper=pepper)
         self.assertFalse(pytokencage.verify_token_hash("x" * 4097, encoded, pepper=pepper))
+
+    def test_hash_rejects_unencodable_token_as_controlled_input_error(self):
+        with self.assertRaises(pytokencage.TokenCageError) as caught:
+            pytokencage.hash_token("\ud800" + "x" * 31, pepper=helpers.strong_pepper())
+        self.assertEqual(caught.exception.code, pytokencage.ERR_INVALID_INPUT)
+
+    def test_verify_unencodable_token_returns_false_before_hmac(self):
+        pepper = helpers.strong_pepper()
+        encoded = pytokencage.hash_token("x" * 32, pepper=pepper)
+        with mock.patch.object(hashing, "_hmac_sha256") as patched:
+            self.assertFalse(pytokencage.verify_token_hash("\ud800" + "x" * 31, encoded, pepper=pepper))
+        patched.assert_not_called()
+
+    def test_verify_unencodable_token_returns_false_before_scrypt(self):
+        with mock.patch.object(hashing, "scrypt_digest") as patched:
+            self.assertFalse(pytokencage.verify_token_hash("\ud800" + "x" * 31, SCRYPT_FIXTURE))
+        patched.assert_not_called()
 
     def test_verify_nonstring_hash_returns_false(self):
         self.assertFalse(pytokencage.verify_token_hash("x" * 32, None, pepper=helpers.strong_pepper()))
@@ -241,6 +266,29 @@ class ScryptEncodingTest(unittest.TestCase):
             "fcd0069ded0948f8326a753a0fc81f17e8d3e0fb2e0d3628cf35e20c38d18906",
         )
 
+    def test_pure_scrypt_matches_native_on_small_parameter_matrix(self):
+        if not hashing.NATIVE_SCRYPT_AVAILABLE:
+            self.skipTest("hashlib.scrypt is unavailable on this Python build")
+        cases = (
+            (b"", b"", 16, 1, 1, 64),
+            (b"password", b"NaCl", 16, 2, 2, 64),
+            (b"password", b"NaCl", 32, 4, 3, 32),
+            (b"byte oriented input", b"not-a-real-salt", 64, 3, 2, 48),
+        )
+        for password, salt, n_value, r_value, p_value, dklen in cases:
+            with self.subTest(n=n_value, r=r_value, p=p_value, dklen=dklen):
+                pure = scrypt_pure(password, salt, n_value, r_value, p_value, dklen)
+                native = hashlib.scrypt(
+                    password,
+                    salt=salt,
+                    n=n_value,
+                    r=r_value,
+                    p=p_value,
+                    dklen=dklen,
+                    maxmem=64 * 1024 * 1024,
+                )
+                self.assertEqual(pure, native)
+
     def test_scrypt_round_trip(self):
         if hashing.NATIVE_SCRYPT_AVAILABLE:
             self.assertTrue(pytokencage.verify_token_hash("correct horse", SCRYPT_FIXTURE))
@@ -313,6 +361,19 @@ SCRYPT_DOS_CASES = [
 ]
 for dos_index, dos_value in enumerate(SCRYPT_DOS_CASES):
     setattr(ScryptDoSMatrixTest, "test_scrypt_dos_rejection_%02d" % dos_index, _make_scrypt_dos_test(dos_index, dos_value))
+
+
+class ScryptDerivationGuardTest(unittest.TestCase):
+    def test_oversized_scrypt_parameters_return_before_derivation(self):
+        encoded = _scrypt_encoded(1 << 30)
+        with mock.patch.object(hashing, "scrypt_digest") as patched:
+            self.assertFalse(pytokencage.verify_token_hash("123456", encoded))
+        patched.assert_not_called()
+
+    def test_maximum_valid_scrypt_parameters_still_parse(self):
+        parsed = hashing.parse_encoded_hash(_scrypt_encoded(65536, 8, 1))
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed.params.n, 65536)
 
 
 if __name__ == "__main__":

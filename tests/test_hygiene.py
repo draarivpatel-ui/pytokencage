@@ -159,6 +159,13 @@ class RepositoryHygieneTest(unittest.TestCase):
         self.assertIn("prepared for its first PyPI release", data)
         self.assertIn("does not claim that the package has already been published", data)
 
+    def test_readme_test_count_is_exact(self):
+        data = self.contents["README.md"].decode("utf-8")
+        match = re.search(r"test suite contains ([0-9]+) tests", data)
+        self.assertIsNotNone(match)
+        suite = unittest.TestLoader().discover(os.path.join(REPO_ROOT, "tests"))
+        self.assertEqual(int(match.group(1)), suite.countTestCases())
+
     def test_license_is_mit(self):
         data = self.contents["LICENSE"].decode("utf-8")
         self.assertTrue(data.startswith("MIT License"))

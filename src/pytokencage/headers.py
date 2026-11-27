@@ -22,39 +22,67 @@ def _normalize_max_length(max_length: Optional[int]) -> int:
     return max_length
 
 
+def _header_text(value: object) -> Optional[str]:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        try:
+            return bytes(value).decode("ascii")
+        except (TypeError, ValueError, UnicodeDecodeError):
+            return None
+    return None
+
+
+def _credential_text(value: object) -> str:
+    text = _header_text(value)
+    if text is None:
+        invalid_input("credential header value must be a string or ASCII bytes")
+    return text
+
+
 def _single_sequence_value(values: object) -> str:
     if len(values) != 1:  # type: ignore[arg-type]
         invalid_input("multiple credential header values are not accepted")
-    value = values[0]  # type: ignore[index]
-    if not isinstance(value, str):
-        invalid_input("credential header value must be a string")
-    return value
+    return _credential_text(values[0])  # type: ignore[index]
+
+
+def _is_header_pair(value: object) -> bool:
+    return isinstance(value, (list, tuple)) and len(value) == 2
 
 
 def _collect_header_value(input_value: object, name: str) -> Tuple[bool, Optional[str]]:
     wanted = name.lower()
-    if isinstance(input_value, str):
-        return True, input_value
+    if isinstance(input_value, (str, bytes, bytearray, memoryview)):
+        return True, _credential_text(input_value)
     if isinstance(input_value, (list, tuple)):
         if len(input_value) == 0:
             return False, None
-        return True, _single_sequence_value(input_value)
+        pair_flags = [_is_header_pair(item) for item in input_value]
+        if all(pair_flags):
+            items = list(input_value)
+        elif any(pair_flags):
+            invalid_input("header sequences cannot mix name-value pairs and raw values")
+        else:
+            return True, _single_sequence_value(input_value)
+    else:
+        items = None
 
-    items = None
-    if isinstance(input_value, Mapping):
-        items = list(input_value.items())
-    elif hasattr(input_value, "items"):
-        try:
-            items = list(input_value.items())  # type: ignore[attr-defined]
-        except Exception:
-            items = None
+    if items is None:
+        if isinstance(input_value, Mapping):
+            items = list(input_value.items())
+        elif hasattr(input_value, "items"):
+            try:
+                items = list(input_value.items())  # type: ignore[attr-defined]
+            except Exception:
+                items = None
     if items is None:
         invalid_input("headers must be a string, sequence, mapping or mapping-like object")
 
     found = None
     count = 0
-    for key, value in items:
-        if not isinstance(key, str):
+    for raw_key, value in items:
+        key = _header_text(raw_key)
+        if key is None:
             continue
         if key.lower() == wanted:
             count += 1
@@ -65,9 +93,7 @@ def _collect_header_value(input_value: object, name: str) -> Tuple[bool, Optiona
         return False, None
     if isinstance(found, (list, tuple)):
         found = _single_sequence_value(found)
-    if not isinstance(found, str):
-        invalid_input("credential header value must be a string")
-    return True, found
+    return True, _credential_text(found)
 
 
 def _assert_ascii_header_value(value: str, max_length: int) -> None:

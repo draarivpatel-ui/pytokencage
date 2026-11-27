@@ -137,6 +137,10 @@ class RotationBehaviorTest(unittest.TestCase):
         with self.assertRaises(pytokencage.TokenCageError):
             pytokencage.create_token_verifier({"pepper": self.old_pepper, "unexpected": True})
 
+    def test_mixed_type_unknown_config_keys_are_controlled_errors(self):
+        with self.assertRaises(pytokencage.TokenCageError):
+            pytokencage.create_token_verifier({"pepper": self.old_pepper, "unexpected": True, 7: True})
+
     def test_mapping_config_duplicate_key_rejected(self):
         with self.assertRaises(pytokencage.TokenCageError):
             pytokencage.create_token_verifier({"pepper": self.old_pepper}, pepper=self.current_pepper)

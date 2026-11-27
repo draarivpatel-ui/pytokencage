@@ -431,12 +431,11 @@ def _parse_token(
 
 def _redact_parsed(parsed: _ParsedToken) -> str:
     inspection = parsed.inspection
-    if not inspection.valid or len(parsed.secret) < 12:
+    if not inspection.valid:
         return "[REDACTED]"
-    last4 = parsed.secret[-4:]
     if inspection.has_key_id:
-        return str(inspection.prefix) + "_" + str(inspection.key_id) + "_..." + last4
-    return str(inspection.prefix) + "_..." + last4
+        return str(inspection.prefix) + "_" + str(inspection.key_id) + "_..."
+    return str(inspection.prefix) + "_..."
 
 
 def _finalize_inspection(parsed: _ParsedToken) -> Inspection:
@@ -529,11 +528,21 @@ def validate_secret_input(secret: object, label: str) -> str:
         invalid_input(label + " must be a non-empty string")
     if len(secret) > MAX_SECRET_INPUT_LENGTH:
         fail(ERR_LIMIT_EXCEEDED, label + " exceeds the input length bound", limit=MAX_SECRET_INPUT_LENGTH, actual=len(secret))
+    try:
+        secret.encode("utf-8")
+    except UnicodeEncodeError:
+        invalid_input(label + " must be valid UTF-8")
     return secret
 
 
 def safe_secret_for_verify(secret: object) -> bool:
-    return isinstance(secret, str) and 0 < len(secret) <= MAX_SECRET_INPUT_LENGTH
+    if not isinstance(secret, str) or not 0 < len(secret) <= MAX_SECRET_INPUT_LENGTH:
+        return False
+    try:
+        secret.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 class SecretToken:
@@ -549,6 +558,18 @@ class SecretToken:
 
     def __delattr__(self, name: str) -> None:
         raise AttributeError("SecretToken is immutable")
+
+    def __copy__(self) -> "SecretToken":
+        return self
+
+    def __deepcopy__(self, memo: Any) -> "SecretToken":
+        return self
+
+    def __reduce_ex__(self, protocol: int) -> object:
+        raise TypeError("SecretToken cannot be pickled")
+
+    def __reduce__(self) -> object:
+        raise TypeError("SecretToken cannot be pickled")
 
     def reveal(self) -> str:
         return self._token

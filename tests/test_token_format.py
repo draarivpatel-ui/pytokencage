@@ -186,6 +186,13 @@ class TokenFormatTest(unittest.TestCase):
         self.assertNotIn(SECRET, repr(result))
         self.assertNotIn(SECRET, result.to_json())
 
+    def test_inspection_redaction_copies_no_secret_suffix(self):
+        token = helpers.build_token(PREFIX, SECRET, KEY_ID)
+        result = pytokencage.inspect_token(token)
+        self.assertEqual(result.redacted, PREFIX + "_" + KEY_ID + "_...")
+        self.assertNotIn(SECRET[-4:], result.redacted)
+        self.assertNotIn(SECRET[-4:], result.to_json())
+
     def test_generated_details_repr_redacts_token(self):
         details = pytokencage.generate_token_details("acme", key_id=True)
         self.assertNotIn(details.token, repr(details))

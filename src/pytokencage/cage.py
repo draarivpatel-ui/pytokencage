@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
-from .errors import ERR_CONFIGURATION, fail, invalid_options
+from .errors import ERR_CONFIGURATION, ERR_INVALID_TOKEN, fail, invalid_options
 from .hashing import (
     RESULT_INVALID_FORMAT,
     TokenVerifier,
@@ -160,10 +160,13 @@ class TokenCage:
         return redact_token(token, **self._inspect_options())
 
     def hash(self, token: str) -> str:
-        return self._require_verifier().hash(token)
+        verifier = self._require_verifier()
+        if not self.inspect(token).valid:
+            fail(ERR_INVALID_TOKEN, "token does not satisfy this cage's format requirements")
+        return verifier.hash(token)
 
     def verify(self, token: object, encoded_hash: object) -> bool:
-        return self._require_verifier().verify(token, encoded_hash)
+        return self.verify_and_rotate(token, encoded_hash).valid
 
     def verify_and_rotate(self, token: object, encoded_hash: object) -> VerifyResult:
         verifier = self._require_verifier()

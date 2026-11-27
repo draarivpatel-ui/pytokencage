@@ -141,6 +141,8 @@ def parse_iso_time(value: object) -> Optional[datetime]:
 
 
 def iso_from_datetime(value: datetime) -> str:
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+        invalid_options("value must be a timezone-aware datetime", "value")
     utc = value.astimezone(timezone.utc)
     return (
         "{:04d}-{:02d}-{:02d}T{:02d}:{:02d}:{:02d}.{:06d}Z".format(
@@ -283,7 +285,7 @@ def _normalize_stored_record(record: object) -> Tuple[bool, str, Optional[_Norma
         return False, "record must be a TokenRecord or mapping", None
     if set(data) != RECORD_KEYS:
         return False, "record fields do not exactly match the schema", None
-    if data["type"] != RECORD_TYPE or isinstance(data["version"], bool) or data["version"] != RECORD_VERSION:
+    if data["type"] != RECORD_TYPE or type(data["version"]) is not int or data["version"] != RECORD_VERSION:
         return False, "record type or schema version is unsupported", None
     if parse_encoded_hash(data["hash"]) is None:
         return False, "record hash is malformed", None

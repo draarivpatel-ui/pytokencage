@@ -62,6 +62,17 @@ class TokenCageTest(unittest.TestCase):
         self.assertTrue(self.cage.verify(details.token, encoded))
         self.assertFalse(self.cage.verify("wrong", encoded))
 
+    def test_hash_rejects_token_outside_cage_shape(self):
+        with self.assertRaises(pytokencage.TokenCageError) as caught:
+            self.cage.hash("wrong")
+        self.assertEqual(caught.exception.code, pytokencage.ERR_INVALID_TOKEN)
+
+    def test_verify_rejects_hash_of_token_outside_cage_shape(self):
+        encoded = pytokencage.hash_token("wrong", pepper=self.current_pepper, version="v2")
+        with mock.patch.object(hashing, "_hmac_sha256", wraps=hashing._hmac_sha256) as patched:
+            self.assertFalse(self.cage.verify("wrong", encoded))
+        self.assertEqual(patched.call_count, 0)
+
     def test_verify_and_rotate_rejects_bad_format_before_hmac(self):
         encoded = self.cage.hash(self.cage.generate().token)
         with mock.patch.object(hashing, "_hmac_sha256", wraps=hashing._hmac_sha256) as patched:

@@ -119,6 +119,39 @@ class HeaderExtractionTest(unittest.TestCase):
         with self.assertRaises(pytokencage.TokenCageError):
             extract_bearer_token({"Authorization": ["Bearer abc", "Bearer def"]})
 
+    def test_wsgi_style_header_pair_list_accepted(self):
+        headers = [("server", "test"), ("authorization", "Bearer abc"), ("x-other", "ignored")]
+        self.assertEqual(extract_bearer_token(headers), "abc")
+
+    def test_wsgi_style_duplicate_header_pair_list_rejected(self):
+        headers = [("authorization", "Bearer abc"), ("Authorization", "Bearer abc")]
+        with self.assertRaises(pytokencage.TokenCageError):
+            extract_bearer_token(headers)
+
+    def test_asgi_style_byte_header_pair_list_accepted(self):
+        headers = [(b"server", b"test"), (b"authorization", b"Bearer abc"), (b"x-other", b"ignored")]
+        self.assertEqual(extract_bearer_token(headers), "abc")
+
+    def test_asgi_style_duplicate_byte_headers_rejected(self):
+        headers = [(b"authorization", b"Bearer abc"), (b"Authorization", b"Bearer abc")]
+        with self.assertRaises(pytokencage.TokenCageError):
+            extract_bearer_token(headers)
+
+    def test_asgi_style_nonascii_byte_value_rejected(self):
+        with self.assertRaises(pytokencage.TokenCageError):
+            extract_bearer_token([(b"authorization", b"Bearer abc\xff")])
+
+    def test_mixed_pair_and_raw_sequences_rejected(self):
+        with self.assertRaises(pytokencage.TokenCageError):
+            extract_bearer_token([("authorization", "Bearer abc"), "Bearer abc"])
+
+    def test_raw_ascii_bytes_accepted(self):
+        self.assertEqual(extract_bearer_token(b"Bearer abc"), "abc")
+
+    def test_api_key_wsgi_and_asgi_pair_lists(self):
+        self.assertEqual(extract_api_key_header([("x-api-key", "abc")]), "abc")
+        self.assertEqual(extract_api_key_header([(b"x-api-key", b"abc")]), "abc")
+
     def test_nonstring_header_value_rejected(self):
         with self.assertRaises(pytokencage.TokenCageError):
             extract_bearer_token({"Authorization": 7})
@@ -133,6 +166,12 @@ class HeaderExtractionTest(unittest.TestCase):
         value = "Bearer " + token
         with self.assertRaises(pytokencage.TokenCageError) as caught:
             extract_bearer_token(value, max_length=len(value) - 1)
+        self.assertEqual(caught.exception.code, pytokencage.ERR_LIMIT_EXCEEDED)
+
+    def test_hundred_kilobyte_header_rejected_before_token_parsing(self):
+        value = "Bearer " + "a" * (100 * 1024)
+        with self.assertRaises(pytokencage.TokenCageError) as caught:
+            extract_bearer_token(value)
         self.assertEqual(caught.exception.code, pytokencage.ERR_LIMIT_EXCEEDED)
 
     def test_invalid_max_length_rejected(self):

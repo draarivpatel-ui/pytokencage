@@ -89,6 +89,12 @@ def read_config_file_bytes(path: object) -> bytes:
     """Read a regular config file without following symlinks, with a 1 MiB cap."""
     if not isinstance(path, str) or len(path) == 0 or len(path) > 1024 or "\x00" in path:
         invalid_input("config path must be a non-empty bounded string")
+    try:
+        path_info = os.lstat(path)
+    except OSError:
+        fail(ERR_INVALID_INPUT, "config file cannot be opened as a regular file")
+    if not stat.S_ISREG(path_info.st_mode):
+        fail(ERR_INVALID_INPUT, "config path must name a regular file")
     flags = os.O_RDONLY
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
@@ -223,11 +229,23 @@ def lint_config_text(text: object) -> ConfigLintResult:
         pepper_result = validate_pepper(data["pepper"])
         if not pepper_result.valid:
             add("pepper", pepper_result.code, pepper_result.reason)
-        version = data.get("version", data.get("current_version", "v1"))
-        try:
-            configured_versions.append(validate_version(version))
-        except TokenCageError as exc:
-            add("version", "invalid-value", exc.reason)
+        version_value = data.get("version")
+        current_value = data.get("current_version")
+        version_label = None
+        current_label = None
+        if version_value is not None:
+            try:
+                version_label = validate_version(version_value)
+            except TokenCageError as exc:
+                add("version", "invalid-value", exc.reason)
+        if current_value is not None:
+            try:
+                current_label = validate_version(current_value)
+            except TokenCageError as exc:
+                add("current_version", "invalid-value", exc.reason)
+        if version_label is not None and current_label is not None and version_label != current_label:
+            add("current_version", "conflict", "version and current_version must match when one pepper is configured")
+        configured_versions.append(version_label or current_label or "v1")
     elif has_peppers:
         peppers = data["peppers"]
         if not isinstance(peppers, dict) or len(peppers) == 0 or len(peppers) > MAX_PEPPER_VERSIONS:

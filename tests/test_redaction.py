@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import copy
 import json
+import pickle
 import unittest
 
+import helpers
 import pytokencage
 
 
@@ -20,6 +23,20 @@ class RedactionTest(unittest.TestCase):
         redacted = pytokencage.redact_token(details.token)
         self.assertTrue(redacted.startswith("tk_live_" + details.key_id + "_..."))
         self.assertNotIn(details.token, redacted)
+
+    def test_fixed_plain_token_redaction_copies_no_secret_suffix(self):
+        secret = helpers.fixed_secret(43)
+        token = helpers.build_token("acme", secret)
+        redacted = pytokencage.redact_token(token)
+        self.assertEqual(redacted, "acme_...")
+        self.assertNotIn(secret[-4:], redacted)
+
+    def test_fixed_keyed_token_redaction_copies_no_secret_suffix(self):
+        secret = helpers.fixed_secret(43)
+        token = helpers.build_token("tk_live", secret, "AbC1234567")
+        redacted = pytokencage.redact_token(token)
+        self.assertEqual(redacted, "tk_live_AbC1234567_...")
+        self.assertNotIn(secret[-4:], redacted)
 
     def test_mask_is_redact_alias(self):
         details = pytokencage.generate_token_details("acme")
@@ -91,6 +108,16 @@ class SecretTokenTest(unittest.TestCase):
     def test_immutable_attribute_delete(self):
         with self.assertRaises(AttributeError):
             del self.wrapped._token
+
+    def test_copy_returns_same_immutable_wrapper(self):
+        self.assertIs(copy.copy(self.wrapped), self.wrapped)
+
+    def test_deepcopy_returns_same_immutable_wrapper(self):
+        self.assertIs(copy.deepcopy(self.wrapped), self.wrapped)
+
+    def test_pickle_is_rejected_instead_of_serializing_secret(self):
+        with self.assertRaises(TypeError):
+            pickle.dumps(self.wrapped)
 
     def test_slots_prevent_ad_hoc_dict(self):
         self.assertFalse(hasattr(self.wrapped, "__dict__"))

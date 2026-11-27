@@ -10,7 +10,7 @@ This repository is prepared for its first PyPI release. It is versioned as `1.0.
 python3 -m pip install pytokencage
 ```
 
-Until then, run it from a source checkout with `PYTHONPATH=src` or install the checkout in an isolated environment.
+Until then, run it from a source checkout with `PYTHONPATH=src` or install the checkout in an isolated environment. The launch test suite contains 1009 tests.
 
 ## Why opaque tokens
 
@@ -84,7 +84,7 @@ assert cage.verify(token, stored_hash)
 print(generated.redacted)
 ```
 
-Store only `stored_hash`, not `token`. Send the raw token to the client exactly once over TLS.
+Store only `stored_hash`, not `token`. Send the raw token to the client exactly once over TLS. `TokenCage.hash` and `TokenCage.verify` enforce the token shape bound to the cage. Use the lower-level `hash_token` and `verify_token_hash` functions for opaque secrets that intentionally do not use that shape.
 
 ## Generation and inspection
 
@@ -102,7 +102,7 @@ print(inspection.entropy_bits)
 print(inspection.redacted)
 ```
 
-`inspect_token` never returns the random secret body. It returns frozen metadata, a redacted form, format details, validity, and a machine-readable reason code.
+`inspect_token` never returns the random secret body. It returns frozen metadata, format details, validity, a machine-readable reason code, and a redacted form that copies no characters from the random secret body.
 
 ## At-rest hashing
 
@@ -145,7 +145,7 @@ Most supported Python builds use `hashlib.scrypt`. Python builds whose crypto li
 
 ## Pepper strength
 
-A pepper must be 32 through 256 bytes. Strings are encoded as UTF-8. `bytearray` and `memoryview` inputs are copied once into immutable bytes before validation and storage, so later caller mutation cannot change a verifier. The validator rejects short, long, low-entropy, mostly repeating, mostly sequential and private-key-shaped material.
+A pepper must be 32 through 256 bytes. Strings must encode as valid UTF-8. `bytearray` and `memoryview` inputs are copied once into immutable bytes before validation and storage, so later caller mutation cannot change a verifier. The validator rejects short, long, low-entropy, mostly repeating, mostly sequential and private-key-shaped material.
 
 Generate peppers with a CSPRNG and store them in a secret manager, not in source control:
 
@@ -244,7 +244,7 @@ print(json.dumps({"credential": wrapped}, cls=SecretTokenJSONEncoder))
 raw = wrapped.reveal()  # Use only at the trust boundary that needs the secret.
 ```
 
-`SecretToken` uses `__slots__`, is immutable after construction, redacts `str`, `repr` and formatting, and provides JSON helpers. Redaction is display protection, not encryption.
+`SecretToken` uses `__slots__`, is immutable after construction, redacts `str`, `repr` and formatting, and provides JSON helpers. Copying an instance returns the same immutable wrapper. Pickling is rejected so the raw secret cannot be embedded in an accidental serialized payload. Redaction copies no characters from the random secret body. Redaction is display protection, not encryption.
 
 ## HTTP credential extraction
 
@@ -256,7 +256,7 @@ api_key = extract_api_key_header(request_headers)
 custom = extract_api_key_header(request_headers, name="x-acme-key")
 ```
 
-Bearer extraction enforces RFC 6750 token68 syntax. Padding is limited to at most two trailing `=` characters. The Bearer scheme is case-insensitive. Duplicate authorization headers, embedded whitespace, control characters, CRLF, NUL, non-ASCII characters and oversized headers are rejected. API key extraction uses the same opaque-token character rules and supports a custom header name.
+Bearer extraction enforces RFC 6750 token68 syntax. Padding is limited to at most two trailing `=` characters. The Bearer scheme is case-insensitive. Inputs may be a raw header value, a mapping, or a WSGI/ASGI-style list of name-value pairs; ASGI byte names and values are accepted when they are ASCII. Duplicate authorization headers, embedded whitespace, control characters, CRLF, NUL, non-ASCII characters and oversized headers are rejected. API key extraction uses the same opaque-token character rules and supports a custom header name.
 
 ## CLI
 
@@ -272,7 +272,7 @@ python3 -m pytokencage --version
 
 `inspect` prints metadata and a redacted preview. It does not echo the submitted raw token. Generation is the only command that prints a raw token, because generation is its purpose.
 
-`lint-config` opens the config with `os.open`, `O_NOFOLLOW` and `O_NONBLOCK`, validates with `os.fstat`, accepts only regular files, caps input at 1 MiB, rejects FIFOs, devices, directories and symlinks, neutralizes terminal control characters in errors, and exits with `0` for valid, `1` for invalid content, or `2` for file and operational errors.
+`lint-config` checks the path with `os.lstat`, opens the config with `os.open`, `O_NOFOLLOW` and `O_NONBLOCK`, validates the open file with `os.fstat`, accepts only regular files, caps input at 1 MiB, rejects FIFOs, devices, directories and symlinks, neutralizes terminal control characters in errors, and exits with `0` for valid, `1` for invalid content, or `2` for file and operational errors.
 
 A minimal config is:
 

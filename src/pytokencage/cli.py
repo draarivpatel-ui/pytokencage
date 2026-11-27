@@ -93,7 +93,13 @@ def run_lint_config(args: argparse.Namespace) -> int:
     else:
         _write_stdout_line("config valid" if result.valid else "config invalid")
         for issue in result.errors:
-            _write_stdout_line(issue.field + " " + issue.code + " " + neutralize_terminal_text(issue.reason))
+            _write_stdout_line(
+                neutralize_terminal_text(issue.field)
+                + " "
+                + neutralize_terminal_text(issue.code)
+                + " "
+                + neutralize_terminal_text(issue.reason)
+            )
         for warning in result.warnings:
             _write_stdout_line("warning " + neutralize_terminal_text(warning))
     return 0 if result.valid else 1
