@@ -6,24 +6,32 @@ on:
   pull_request:
     branches: [main]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   test:
+    name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
+
       - name: Run unit tests
         run: PYTHONPATH=src python3 -m unittest discover -s tests
+
       - name: Run CLI smoke tests
         run: |
           TOKEN=$(PYTHONPATH=src python3 -m pytokencage generate --prefix acme --key-id)
@@ -31,10 +39,13 @@ jobs:
           printf '{"prefix":"acme","bytes":32,"key_id":true}\n' > /tmp/pytokencage-ci-config.json
           PYTHONPATH=src python3 -m pytokencage lint-config --config /tmp/pytokencage-ci-config.json --json
           PYTHONPATH=src python3 -m pytokencage --version
-      - name: Install build tooling
-        run: python3 -m pip install build
+
+      - name: Install hash pinned build tooling
+        run: python3 -m pip install --require-hashes -r .github/requirements-build.txt
+
       - name: Build source and wheel distributions
         run: python3 -m build
+
       - name: Verify distribution contents
         run: |
           python3 - <<'PY'

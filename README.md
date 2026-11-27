@@ -1,5 +1,7 @@
 # pytokencage
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/draarivpatel-ui/pytokencage/badge)](https://scorecard.dev/viewer/?uri=github.com/draarivpatel-ui/pytokencage)
+
 Zero-dependency Python tools for structured opaque tokens. pytokencage generates prefixed CRC32-checksummed API keys, session tokens and magic-link secrets, hashes them for at-rest storage, rotates server-side peppers without downtime, binds verification to expiry and scopes, extracts HTTP credentials strictly, and redacts secrets in logs.
 
 ## Status
