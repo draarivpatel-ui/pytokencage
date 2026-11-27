@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pytokencage"
+version = "1.0.0"
+description = "Zero-dependency prefixed CRC32-checksummed API keys, session tokens, magic-link token hashing, verification, and key rotation"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "draarivpatel-ui contributors" }]
+keywords = [
+    "api-keys",
+    "authentication",
+    "bearer-token",
+    "checksum",
+    "crc32",
+    "hmac",
+    "key-rotation",
+    "magic-link",
+    "scrypt",
+    "security",
+    "session-token",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.scripts]
+pytokencage = "pytokencage.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/draarivpatel-ui/pytokencage"
+Repository = "https://github.com/draarivpatel-ui/pytokencage"
+Issues = "https://github.com/draarivpatel-ui/pytokencage/issues"
+Documentation = "https://github.com/draarivpatel-ui/pytokencage#readme"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["pytokencage*"]
+exclude = ["tests*"]
+
+[tool.setuptools.package-data]
+pytokencage = ["py.typed"]

@@ -1,0 +1,25 @@
+name: Feature request
+description: Propose an improvement for pytokencage
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What operational or security problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and dependency impact
+      description: Runtime dependencies must remain zero and Python 3.9 support must remain intact.
+    validations:
+      required: true

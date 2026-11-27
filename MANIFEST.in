@@ -1,0 +1,9 @@
+include LICENSE
+include README.md
+include SECURITY.md
+include CONTRIBUTING.md
+recursive-include src/pytokencage py.typed
+recursive-include tests *.py
+global-exclude *.pyc
+global-exclude *.pyo
+global-exclude *__pycache__*
