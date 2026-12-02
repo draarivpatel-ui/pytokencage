@@ -385,13 +385,14 @@ def _parse_token(
     has_key_id = parsed_key_id is not None
     entropy_bits = int(math.floor(len(secret) * BASE62_BITS))
 
-    def shaped_failure(code: str, reason: str) -> Inspection:
+    def shaped_failure(code: str, reason: str, echo_prefix: bool = True) -> Inspection:
+        # A prefix that failed validation may be part of some other credential, so it is never echoed.
         return Inspection(
             valid=False,
             code=code,
             reason=reason,
-            prefix=parsed_prefix,
-            key_id=parsed_key_id,
+            prefix=parsed_prefix if echo_prefix else None,
+            key_id=parsed_key_id if echo_prefix else None,
             has_key_id=has_key_id,
             secret_length=len(secret),
             entropy_bits=entropy_bits,
@@ -400,8 +401,9 @@ def _parse_token(
 
     prefix_result = validate_prefix(parsed_prefix, allow_vendor_like_prefix=allow_vendor)
     if not prefix_result.valid:
+        vendor = prefix_result.code == "vendor-prefix"
         return _ParsedToken(
-            shaped_failure("vendor-prefix" if prefix_result.code == "vendor-prefix" else "invalid-prefix", prefix_result.reason),
+            shaped_failure("vendor-prefix" if vendor else "invalid-prefix", prefix_result.reason, echo_prefix=vendor),
             secret,
         )
     if expected_prefix is not None and parsed_prefix != expected_prefix:

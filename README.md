@@ -12,7 +12,7 @@ This repository is prepared for its first PyPI release. It is versioned as `1.0.
 python3 -m pip install pytokencage
 ```
 
-Until then, run it from a source checkout with `PYTHONPATH=src` or install the checkout in an isolated environment. The launch test suite contains 1009 tests.
+Until then, run it from a source checkout with `PYTHONPATH=src` or install the checkout in an isolated environment. The launch test suite contains 1013 tests.
 
 ## Why opaque tokens
 

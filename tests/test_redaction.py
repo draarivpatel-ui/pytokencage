@@ -7,6 +7,7 @@ import unittest
 
 import helpers
 import pytokencage
+from pytokencage.config import lint_config_text
 
 
 class RedactionTest(unittest.TestCase):
@@ -153,6 +154,25 @@ class SecretTokenTest(unittest.TestCase):
     def test_json_encoder_unknown_type_still_raises(self):
         with self.assertRaises(TypeError):
             json.dumps({"value": object()}, cls=pytokencage.SecretTokenJSONEncoder)
+
+    def test_inspection_serializers_never_contain_fixed_secret(self):
+        secret = helpers.fixed_secret(43)
+        token = helpers.build_token("acme", secret)
+        inspection = pytokencage.inspect_token(token)
+        rendered = [inspection.to_json(), json.dumps(inspection.to_dict()), repr(inspection), str(inspection)]
+        for output in rendered:
+            self.assertNotIn(secret, output)
+            self.assertNotIn(token, output)
+            self.assertNotIn(secret[-8:], output)
+
+    def test_config_lint_serializers_never_contain_secret_values(self):
+        secret_value = "unittestsecretmaterial123456789"
+        result = lint_config_text('{"pepper":"' + secret_value + '","version":1}')
+        rendered = result.to_json() + "\n" + json.dumps(result.to_dict())
+        for issue in result.errors:
+            rendered += "\n" + issue.field + "\n" + issue.code + "\n" + issue.reason
+        self.assertFalse(result.valid)
+        self.assertNotIn(secret_value, rendered)
 
 
 if __name__ == "__main__":

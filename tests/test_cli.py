@@ -94,6 +94,17 @@ class CliInspectTest(unittest.TestCase):
         result = run_cli("inspect", token, "--prefix", "other")
         self.assertEqual(result.returncode, 1)
 
+    def test_inspect_never_echoes_invalid_prefix(self):
+        body = "aB3dE5gH7jK9mN1pQ3sT5vX7zA9cE1gI"
+        for left in ("MixedCaseCanary", "Xy9-Q"):
+            token = left + "_" + body
+            for extra in ((), ("--json",)):
+                result = run_cli("inspect", token, *extra)
+                self.assertEqual(result.returncode, 1)
+                self.assertNotIn(left.encode(), result.stdout)
+                self.assertNotIn(left.encode(), result.stderr)
+                self.assertNotIn(body.encode(), result.stdout)
+
     def test_show_prefix_only(self):
         token = self.generate_token("--key-id")
         result = run_cli("inspect", token, "--show-prefix-only")
@@ -135,6 +146,17 @@ class CliLintConfigTest(unittest.TestCase):
             result = run_cli("lint-config", "--config", path, "--json")
         self.assertEqual(result.returncode, 1)
         self.assertIn(b"unknown-key", result.stdout)
+
+    def test_unknown_key_name_never_echoed(self):
+        canary = "unit_canary_key_9f3a"
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_config(directory, "config.json", '{"prefix":"acme","' + canary + '":1}')
+            for extra in ((), ("--json",)):
+                result = run_cli("lint-config", "--config", path, *extra)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(b"unknown-key", result.stdout)
+                self.assertNotIn(canary.encode(), result.stdout)
+                self.assertNotIn(canary.encode(), result.stderr)
 
     def test_duplicate_key_exit_one(self):
         with tempfile.TemporaryDirectory() as directory:

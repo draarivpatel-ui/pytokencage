@@ -168,8 +168,9 @@ def lint_config_text(text: object) -> ConfigLintResult:
     def add(field: str, code: str, reason: str) -> None:
         errors.append(ConfigIssue(field, code, reason))
 
-    for key in sorted(set(data) - CONFIG_KEYS):
-        add(key, "unknown-key", "config contains an unknown key")
+    # Unknown key names are never echoed: a wrong file could use secrets as keys.
+    if set(data) - CONFIG_KEYS:
+        add("$", "unknown-key", "config contains an unknown key")
 
     prefix = data.get("prefix")
     prefix_valid = False
